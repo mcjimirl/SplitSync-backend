@@ -10,26 +10,39 @@ import { signAuthToken, verifyAuthToken } from "../utils/authTokens.js";
 export async function login(req: Request, res: Response) {
   const { email, password } = req.body as { email?: string; password?: string };
   if (!email || !password) {
-    return res.status(400).json({ message: "Email and password are required." });
+    return res
+      .status(400)
+      .json({ message: "Email and password are required." });
   }
 
   const normalizedEmail = email.toLowerCase();
 
   if (!mongoose.connection.readyState) {
     const superAdminEmail = (process.env.SUPER_ADMIN_EMAIL ?? "").toLowerCase();
-    const superAdminPassword = process.env.SUPER_ADMIN_PASSWORD ?? "ChangeMe123!";
-    if (normalizedEmail === superAdminEmail && password === superAdminPassword) {
+    const superAdminPassword =
+      process.env.SUPER_ADMIN_PASSWORD ?? "ChangeMe123!";
+    if (
+      normalizedEmail === superAdminEmail &&
+      password === superAdminPassword
+    ) {
       const token = signAuthToken({
         id: "local-super-admin",
         email: normalizedEmail,
         name: process.env.SUPER_ADMIN_NAME ?? "Super Admin",
-        firstName: (process.env.SUPER_ADMIN_NAME ?? "Super").split(" ")[0] ?? "Super",
-        lastName: (process.env.SUPER_ADMIN_NAME ?? "Admin").split(" ").slice(1).join(" ") || "Admin",
+        firstName:
+          (process.env.SUPER_ADMIN_NAME ?? "Super").split(" ")[0] ?? "Super",
+        lastName:
+          (process.env.SUPER_ADMIN_NAME ?? "Admin")
+            .split(" ")
+            .slice(1)
+            .join(" ") || "Admin",
         role: "SUPER_ADMIN",
       });
       return res.status(200).json({ token });
     }
-    return res.status(503).json({ message: "Database is not connected. Configure MONGO_URI." });
+    return res
+      .status(503)
+      .json({ message: "Database is not connected. Configure MONGO_URI." });
   }
 
   const user = await UserModel.findOne({ email: normalizedEmail });
@@ -47,7 +60,8 @@ export async function login(req: Request, res: Response) {
     email: user.email,
     name: user.name,
     firstName: user.firstName ?? user.name.split(" ")[0] ?? null,
-    lastName: user.lastName ?? (user.name.split(" ").slice(1).join(" ") || null),
+    lastName:
+      user.lastName ?? (user.name.split(" ").slice(1).join(" ") || null),
     role: user.role,
   });
   return res.status(200).json({ token });
@@ -61,14 +75,22 @@ export async function signup(req: Request, res: Response) {
     lastName?: string;
   };
   if (!email || !password || !firstName || !lastName) {
-    return res.status(400).json({ message: "First name, last name, email, and password are required." });
+    return res
+      .status(400)
+      .json({
+        message: "First name, last name, email, and password are required.",
+      });
   }
   if (password.length < 8) {
-    return res.status(400).json({ message: "Password must be at least 8 characters." });
+    return res
+      .status(400)
+      .json({ message: "Password must be at least 8 characters." });
   }
 
   if (!mongoose.connection.readyState) {
-    return res.status(503).json({ message: "Database is not connected. Configure MONGO_URI." });
+    return res
+      .status(503)
+      .json({ message: "Database is not connected. Configure MONGO_URI." });
   }
 
   const normalizedEmail = email.toLowerCase();
@@ -110,7 +132,10 @@ export function getCurrentUser(req: Request, res: Response) {
   const token = authHeader.split(" ")[1];
   try {
     const payload = verifyAuthToken(token);
-    if (!mongoose.connection.readyState || payload.sub === "local-super-admin") {
+    if (
+      !mongoose.connection.readyState ||
+      payload.sub === "local-super-admin"
+    ) {
       return res.status(200).json({ user: payload });
     }
 
@@ -162,12 +187,19 @@ export async function updateMe(req: Request, res: Response) {
   }
 
   if (!mongoose.connection.readyState || payload.sub === "local-super-admin") {
-    return res.status(503).json({ message: "Database is not connected. Configure MONGO_URI." });
+    return res
+      .status(503)
+      .json({ message: "Database is not connected. Configure MONGO_URI." });
   }
 
   const parsed = updateSchema.safeParse(req.body);
   if (!parsed.success) {
-    return res.status(400).json({ message: "Invalid profile payload", errors: parsed.error.flatten() });
+    return res
+      .status(400)
+      .json({
+        message: "Invalid profile payload",
+        errors: parsed.error.flatten(),
+      });
   }
 
   const updatePayload = {
@@ -179,7 +211,11 @@ export async function updateMe(req: Request, res: Response) {
     avatarUrl: parsed.data.avatarUrl === "" ? null : parsed.data.avatarUrl,
   };
 
-  const updated = await UserModel.findByIdAndUpdate(payload.sub, updatePayload, { new: true }).lean();
+  const updated = await UserModel.findByIdAndUpdate(
+    payload.sub,
+    updatePayload,
+    { new: true },
+  ).lean();
   if (!updated) {
     return res.status(404).json({ message: "User not found." });
   }
@@ -215,7 +251,9 @@ export async function uploadMyAvatar(req: Request, res: Response) {
   }
 
   if (!mongoose.connection.readyState || payload.sub === "local-super-admin") {
-    return res.status(503).json({ message: "Database is not connected. Configure MONGO_URI." });
+    return res
+      .status(503)
+      .json({ message: "Database is not connected. Configure MONGO_URI." });
   }
   if (!req.file) {
     return res.status(400).json({ message: "Avatar file is required." });
@@ -234,7 +272,11 @@ export async function uploadMyAvatar(req: Request, res: Response) {
   }
 
   const avatarUrl = `/uploads/avatars/${req.file.filename}`;
-  const updated = await UserModel.findByIdAndUpdate(payload.sub, { avatarUrl }, { new: true }).lean();
+  const updated = await UserModel.findByIdAndUpdate(
+    payload.sub,
+    { avatarUrl },
+    { new: true },
+  ).lean();
   if (!updated) {
     return res.status(404).json({ message: "User not found." });
   }
